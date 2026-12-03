@@ -304,7 +304,7 @@ async function proxy(target, res) {
     // Keep navigation inside the proxy: a plain link would jump to the real origin
     // and hit its frame-blocking headers again.
     const guard = `<script>(function(){
-      var P='/api/proxy?url=';
+      var P=location.origin+'/api/proxy?url=';
       function abs(h){try{return new URL(h,document.baseURI).href}catch(e){return null}}
       document.addEventListener('click',function(e){
         var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;
