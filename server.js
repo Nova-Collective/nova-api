@@ -301,7 +301,28 @@ async function proxy(target, res) {
     html = html
       .replace(/<meta[^>]+http-equiv=["']content-security-policy["'][^>]*>/gi, "")
       .replace(/<base[^>]*>/gi, "");
-    const inject = `<base href="${base}"><meta name="nova-proxy" content="1">`;
+    // Keep navigation inside the proxy: a plain link would jump to the real origin
+    // and hit its frame-blocking headers again.
+    const guard = `<script>(function(){
+      var P='/api/proxy?url=';
+      function abs(h){try{return new URL(h,document.baseURI).href}catch(e){return null}}
+      document.addEventListener('click',function(e){
+        var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;
+        if(!a)return;
+        var h=a.getAttribute('href');
+        if(!h||h.charAt(0)==='#'||/^(javascript|mailto|tel|data):/i.test(h))return;
+        if(a.target==='_blank')return;
+        var u=abs(h);
+        if(!u||!/^https?:/i.test(u))return;
+        e.preventDefault();
+        location.href=P+encodeURIComponent(u);
+      },true);
+      document.addEventListener('submit',function(e){
+        e.preventDefault();
+        try{parent.postMessage({type:'nova-proxy-notice',text:'Forms do not work through the proxy.'},'*')}catch(_){}
+      },true);
+    })();</script>`;
+    const inject = `<base href="${base}"><meta name="nova-proxy" content="1">${guard}`;
     html = /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, `<head$1>${inject}`) : inject + html;
 
     res.writeHead(upstream.status, {
